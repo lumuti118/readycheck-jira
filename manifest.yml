@@ -28,8 +28,8 @@ modules:
         deterministic 0-100 readiness score, a READY or NOT READY verdict, and
         every exact deduction: missing description, acceptance criteria,
         assignee or estimate, unresolved blockers, stale days, unanswered
-        questions in comments, and evidence links. Read-only; quote the
-        reasons it returns instead of guessing.
+        questions in comments, and evidence links. Read-only; quote the reasons
+        it returns instead of guessing.
       inputs:
         issueKey:
           title: Issue key
@@ -56,10 +56,10 @@ modules:
       function: find-stale-blockers-fn
       actionVerb: GET
       description: >
-        Use to find work in a Jira project that is blocked by unfinished
-        issues or has gone stale. Runs JQL, then re-checks every candidate so
-        issues that merely block others are not reported as blocked. Returns
-        the worst issues first with the JQL used. Read-only.
+        Use to find work in a Jira project that is blocked by unfinished issues
+        or has gone stale. Runs JQL, then re-checks every candidate so issues
+        that merely block others are not reported as blocked. Returns the worst
+        issues first with the JQL used. Read-only.
       inputs:
         projectKey:
           title: Project key
@@ -70,7 +70,8 @@ modules:
           title: Stale threshold days
           type: number
           required: false
-          description: Days without an update before an issue counts as stale. Defaults to 14.
+          description: Days without an update before an issue counts as stale. Defaults to
+            14.
   function:
     - key: resolver
       handler: index.handler
@@ -87,8 +88,7 @@ permissions:
   scopes:
     - read:jira-work
 app:
-  # PLACEHOLDER — replaced by `forge register`. This app has not been deployed.
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/41a49550-234f-4ff8-a6cf-8d9f74949042
   runtime:
     name: nodejs24.x
     memoryMB: 256
