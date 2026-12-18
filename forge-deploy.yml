@@ -1,0 +1,158 @@
+name: Forge deploy (manual)
+
+# Manual only. Nothing runs on push or pull request, so the Forge token is
+# never exposed to code that a stranger can propose to this public repo.
+#
+# Auth follows Atlassian's official CI guidance: the Forge CLI reads
+# FORGE_EMAIL and FORGE_API_TOKEN from the environment and needs no
+# `forge login` at all.
+#   https://developer.atlassian.com/platform/forge/set-up-cicd/
+#   https://developer.atlassian.com/platform/forge/getting-started/
+# FORGE_API_TOKEN is a repository secret pasted by the repo owner.
+# FORGE_EMAIL is a repository Actions variable (the address is already the
+# public commit author here, and keeping it out of this file avoids one more
+# copy for scrapers). The token is passed only to the steps that run `forge`,
+# never to npm install or the tests, and is never printed.
+
+on:
+  workflow_dispatch:
+
+# contents: write is needed for exactly one thing: committing manifest.yml
+# back after the one-time `forge register` replaces the placeholder app id.
+permissions:
+  contents: write
+
+concurrency:
+  group: forge-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Register once, lint, deploy, install to Jira
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FORGE_NON_INTERACTIVE: "on"
+      FORGE_SITE: lumuti118.atlassian.net
+      FORGE_ENV: development
+      PLACEHOLDER_ID: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+    steps:
+      - name: Refuse to run from anything but main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this workflow from main. It may commit manifest.yml back to main."
+          exit 1
+
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Check the owner supplied the Forge credentials
+        env:
+          FORGE_EMAIL: ${{ vars.FORGE_EMAIL || secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          # Presence only. Values are never echoed.
+          missing=0
+          if [ -z "$FORGE_API_TOKEN" ]; then
+            echo "::error::Repository secret FORGE_API_TOKEN is not set. Add it under Settings > Secrets and variables > Actions, then run this again."
+            missing=1
+          fi
+          if [ -z "$FORGE_EMAIL" ]; then
+            echo "::error::FORGE_EMAIL is not set as an Actions variable or secret."
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: Install app dependencies
+        # No Forge token in this step's environment, and the Forge CLI is
+        # installed separately below, so dev dependencies are not needed.
+        run: npm install --omit=dev --no-audit --no-fund
+
+      - name: Test
+        run: npm test
+
+      - name: Install the Forge CLI
+        # Major version pinned, as Atlassian's CI tutorial recommends.
+        run: |
+          npm install --global @forge/cli@16 --no-audit --no-fund
+          forge --version
+          forge settings set usage-analytics false
+
+      - name: Register the app once, then commit the real app id back
+        env:
+          FORGE_EMAIL: ${{ vars.FORGE_EMAIL || secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          if ! grep -Fq "id: $PLACEHOLDER_ID" manifest.yml; then
+            echo "manifest.yml already has a real app id. Skipping forge register."
+            exit 0
+          fi
+
+          echo "Placeholder app id found. Registering this app with Atlassian once."
+          # --personal: no Developer Space exists for this account.
+          # --accept-terms: non-interactive runs cannot answer the terms
+          # prompt. Running this workflow is the owner accepting Forge's terms.
+          forge register readycheck-jira --personal --accept-terms --non-interactive
+
+          if grep -Fq "$PLACEHOLDER_ID" manifest.yml; then
+            echo "::error::forge register finished but manifest.yml still holds the placeholder id. Stopping before deploy."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.yml
+          if git diff --cached --quiet; then
+            echo "::error::forge register changed nothing in manifest.yml. Stopping."
+            exit 1
+          fi
+          git commit -m "Register ReadyCheck with Forge: real app id in manifest.yml"
+          # If this push fails, the app id would be lost with the runner, so
+          # fail loudly here instead of deploying an id nobody has recorded.
+          git push origin HEAD:main
+          echo "Real app id committed to main. Later runs skip registration."
+
+      - name: Forge lint
+        env:
+          FORGE_EMAIL: ${{ vars.FORGE_EMAIL || secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: forge lint --environment "$FORGE_ENV" --non-interactive
+
+      - name: Forge deploy
+        env:
+          FORGE_EMAIL: ${{ vars.FORGE_EMAIL || secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: forge deploy --environment "$FORGE_ENV" --non-interactive
+
+      - name: Install on the Jira site
+        env:
+          FORGE_EMAIL: ${{ vars.FORGE_EMAIL || secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          # --confirm-scopes skips the scope prompt a non-interactive run
+          # cannot answer. The only scope in manifest.yml is read:jira-work.
+          if forge install --product jira --site "$FORGE_SITE" \
+               --environment "$FORGE_ENV" --confirm-scopes --non-interactive; then
+            echo "Installed on $FORGE_SITE."
+            exit 0
+          fi
+          echo "First install did not succeed. Trying an upgrade, which is the"
+          echo "right command if the app is already installed on this site."
+          forge install --upgrade --product jira --site "$FORGE_SITE" \
+            --environment "$FORGE_ENV" --confirm-scopes --non-interactive
+
+      - name: Show what is installed
+        if: success()
+        env:
+          FORGE_EMAIL: ${{ vars.FORGE_EMAIL || secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: forge install list --non-interactive || true
