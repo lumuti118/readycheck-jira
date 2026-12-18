@@ -187,7 +187,7 @@ test('ranking: blocked first, then stale; fresh unblocked dropped', () => {
   assert.match(formatStaleBlockers('DEMO', [], { scanned: 3 }), /nothing blocked/);
 });
 
-test('manifest: read-only scope, three GET tools, limits, honest placeholder', () => {
+test('manifest: read-only scope, three GET tools, limits, app id shape', () => {
   const m = readFileSync(new URL('../manifest.yml', import.meta.url), 'utf8');
   assert.match(m, /rovo:mcp:/);
   assert.match(m, /jira:issuePanel:/);
@@ -204,8 +204,11 @@ test('manifest: read-only scope, three GET tools, limits, honest placeholder', (
   assert.match(m, /name: nodejs24\.x/);
   assert.match(m, /architecture: arm64/);
   assert.match(m, /memoryMB: 256/);
-  assert.match(m, /PLACEHOLDER/);
-  assert.match(m, /00000000-0000-0000-0000-000000000000/);
+  // Either the honest all-zero placeholder (before the one-time
+  // `forge register` in .github/workflows/forge-deploy.yml) or the real
+  // uuid that register writes back. Pinning the placeholder here would make
+  // every run after registration fail its own tests.
+  assert.match(m, /id: ari:cloud:ecosystem::app\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/);
   // app.rovo limits: tag <= 8, description <= 100, keywords combined <= 50
   assert.ok(m.match(/tag: (\S+)/)[1].length <= 8);
   assert.ok(m.match(/description: (Audit Jira[^\n]+)/)[1].length <= 100);
