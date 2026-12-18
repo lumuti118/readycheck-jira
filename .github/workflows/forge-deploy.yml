@@ -97,10 +97,26 @@ jobs:
           fi
 
           echo "Placeholder app id found. Registering this app with Atlassian once."
-          # --personal: no Developer Space exists for this account.
-          # --accept-terms: non-interactive runs cannot answer the terms
-          # prompt. Running this workflow is the owner accepting Forge's terms.
-          forge register readycheck-jira --personal --accept-terms --non-interactive
+          DEV_SPACE_NAME="JoniXlyn"
+          spaces="$(forge developer-spaces list --json --non-interactive || true)"
+          space_id="$(SPACES="$spaces" DEV_SPACE_NAME="$DEV_SPACE_NAME" python3 - <<'PY'
+          import json, os, re
+          for chunk in re.findall(r"\{[^{}]*\}", os.environ.get("SPACES", "")):
+              try:
+                  obj = json.loads(chunk)
+              except ValueError:
+                  continue
+              if obj.get("name") == os.environ["DEV_SPACE_NAME"] and obj.get("id"):
+                  print(obj["id"])
+                  break
+          PY
+          )"
+          if [ -z "$space_id" ]; then
+            created="$(forge developer-spaces create "$DEV_SPACE_NAME" --json --non-interactive)"
+            space_id="$(printf '%s' "$created" | grep -Eoi '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' | head -n 1 || true)"
+          fi
+          if [ -z "$space_id" ]; then echo "::error::No Developer Space id"; exit 1; fi
+          forge register readycheck-jira --developer-space-id "$space_id" --accept-terms --non-interactive
 
           if grep -Fq "$PLACEHOLDER_ID" manifest.yml; then
             echo "::error::forge register finished but manifest.yml still holds the placeholder id. Stopping before deploy."
