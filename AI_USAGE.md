@@ -22,16 +22,17 @@ LLM, three tools, no fake deployment), and the deadline. The assistant:
 - wrote the pure logic, handlers, panel, fixtures, tests, and these docs;
 - ran the tests and the local demo, and reported what is still unverified.
 
-What a human still owes this project, and what no test here can substitute
-for: `forge register` / `lint` / `deploy` /
-`install`, looking at the panel on a real issue, invoking the tools from Rovo,
-and deciding whether the thresholds match how a real team works.
+The human created the Atlassian account and API token and authorised every
+external step; the assistant ran register / lint / deploy / install through
+CI and verified the live panel on a real issue (RT-1, 35/100 NOT READY,
+18 December 2026). Still owed by a human: invoking the tools from a Rovo
+agent, and deciding whether the thresholds match how a real team works.
 
 ## Claims we are not making
 
-- Not deployed, not installed, not tested against a live Jira site or Rovo.
-- The demo data is invented and labelled; the demo is not evidence of a
-  working installation, only of the logic.
+- The panel IS deployed and live-verified on a real Jira site (see README).
+  The Rovo MCP tools have not yet been invoked from a Rovo session.
+- Fixture data is invented and labelled; the RT-1 panel verdict is live.
 - No users, no measured time saved, no accuracy percentage. The only numbers
   in this repo are the scoring constants and the test results.
 - Similar ideas exist in this hackathon's public gallery — readiness scoring
