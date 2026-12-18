@@ -34,7 +34,7 @@ jobs:
     env:
       FORGE_NON_INTERACTIVE: "on"
       FORGE_SITE: lumuti118.atlassian.net
-      FORGE_ENV: development
+      FORGE_ENV: production
       PLACEHOLDER_ID: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
     steps:
       - name: Refuse to run from anything but main
