@@ -1,4 +1,4 @@
-# ReadyCheck for Jira — registered with Forge, not deployed yet.
+# ReadyCheck for Jira — live on Jira Cloud (Forge), read-only.
 modules:
   jira:issuePanel:
     - key: readycheck-panel
