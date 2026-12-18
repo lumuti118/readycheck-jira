@@ -1,0 +1,103 @@
+# ReadyCheck for Jira — NOT DEPLOYED YET.
+# An Atlassian account exists, but no Forge app id is registered yet.
+# Run `forge register` (or `forge create` and copy these files in) and replace
+# app.id below with the real ari:cloud:ecosystem::app/<uuid> before deploying.
+modules:
+  jira:issuePanel:
+    - key: readycheck-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: ReadyCheck
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:mcp:
+    - key: readycheck-mcp
+      name: ReadyCheck MCP
+      tools:
+        - audit-issue-readiness
+        - handover-packet
+        - find-stale-blockers
+  action:
+    - key: audit-issue-readiness
+      name: Audit issue readiness
+      function: audit-issue-readiness-fn
+      actionVerb: GET
+      description: >
+        Use before starting, assigning, or estimating a Jira issue. Returns a
+        deterministic 0-100 readiness score, a READY or NOT READY verdict, and
+        every exact deduction: missing description, acceptance criteria,
+        assignee or estimate, unresolved blockers, stale days, unanswered
+        questions in comments, and evidence links. Read-only; quote the
+        reasons it returns instead of guessing.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PROJ-123.
+    - key: handover-packet
+      name: Handover packet
+      function: handover-packet-fn
+      actionVerb: GET
+      description: >
+        Use when handing a Jira issue to another developer or agent. Returns a
+        compact markdown packet with the verbatim description, decisions and
+        open questions quoted from comments with date and author citations,
+        blockers, and evidence links. Read-only and never paraphrased.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PROJ-123.
+    - key: find-stale-blockers
+      name: Find stale blockers
+      function: find-stale-blockers-fn
+      actionVerb: GET
+      description: >
+        Use to find work in a Jira project that is blocked by unfinished
+        issues or has gone stale. Runs JQL, then re-checks every candidate so
+        issues that merely block others are not reported as blocked. Returns
+        the worst issues first with the JQL used. Read-only.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: true
+          description: The Jira project key, for example PROJ.
+        staleThresholdDays:
+          title: Stale threshold days
+          type: number
+          required: false
+          description: Days without an update before an issue counts as stale. Defaults to 14.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: audit-issue-readiness-fn
+      handler: index.auditIssueReadiness
+    - key: handover-packet-fn
+      handler: index.handoverPacketTool
+    - key: find-stale-blockers-fn
+      handler: index.findStaleBlockers
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - read:jira-work
+app:
+  # PLACEHOLDER — replaced by `forge register`. This app has not been deployed.
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  rovo:
+    tag: ready
+    description: Audit Jira readiness, quote handover packets, find blocked or stale work.
+    keywords:
+      - readiness
+      - handover
+      - blockers
+      - jira
