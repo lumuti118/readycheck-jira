@@ -1,5 +1,9 @@
-import api, { route } from '@forge/api';
+import apiModule, { route } from '@forge/api';
 import { assertIssueKey, buildStaleJql } from './lib/readiness.js';
+
+// Same CJS interop unwrap as src/index.js: default may be the API object
+// or the namespace carrying it under .default.
+const api = apiModule.default ?? apiModule;
 
 // Read-only by construction: the only non-GET call is Jira's search endpoint,
 // which takes JQL in a POST body and writes nothing. Scope is read:jira-work.
