@@ -7,14 +7,21 @@ acceptance criteria, the unanswered question from six weeks ago, and the
 unfinished blocker *after* starting. ReadyCheck answers first, with rules you
 can read, and quotes the evidence instead of summarising it away.
 
-> **Status, honestly:** local code for Codegeist 2026, **not deployed live**.
-> An Atlassian account now exists, but there is no registered Forge app id
-> behind this repo yet — `app.id` in `manifest.yml` is an all-zero placeholder
-> that `forge register` must replace. The pure logic is tested
-> (`node --test`, 21/21); `forge lint`, deploy, install, and Rovo tool
-> discovery are **not yet verified**. The demo video in `media/` is a local
-> run on invented sample data, labelled as such on screen. Nothing here is a
-> screenshot or a claim of a live Jira site.
+> **Status, live-verified 18 December 2026:** registered with Forge,
+> linted, deployed and installed on a real Jira Cloud site
+> (`lumuti118.atlassian.net`, development environment) via GitHub Actions
+> run #5 — https://github.com/lumuti118/readycheck-jira/actions/runs/50250788800
+> (Success, 1m 49s). On a real, empty issue **RT-1** the panel rendered
+> **35/100 — NOT READY, "Do not start yet"**: MISSING description
+> (0 characters, −20), acceptance criteria (−25), assignee (−10), estimate
+> (−10); OK: no unresolved blockers, no open questions — with working
+> "Handover packet" and "Re-check" buttons. That is the arithmetic in the
+> table below, on live data, not a mock. Pure logic: `node --test`, 21/21.
+> **Not yet verified:** invoking the three Rovo MCP tools from a Rovo agent
+> (the `rovo:mcp` module and actions pass `forge lint` and deploy, and the
+> same handlers power the live panel, but no Rovo session has called them),
+> and the production-environment install behind the judges' installation
+> link. Sample data in `fixtures/` remains invented and labelled.
 
 ## What it is
 
@@ -81,12 +88,12 @@ npm run check   # syntax check + offline manifest check
 `fixtures/sample-issues.mjs` is invented data, labelled as such everywhere it
 appears. It is not a Jira site.
 
-## Deploy it (account exists; deploy not done yet)
+## Deploy it (done live in development; production is the same commands)
 
 ```bash
 npm install
 npx forge login          # your Atlassian account
-npx forge register       # replaces the placeholder app.id
+npx forge register       # fresh copies only; this repo has a real app.id
 npx forge lint
 npx forge deploy
 npx forge install        # pick your Jira site
@@ -96,20 +103,24 @@ Then open any issue for the panel. For the tools, Rovo must be activated on the
 site; the tools appear to custom agents in Rovo Studio, and external MCP
 exposure is off by default until a site/org admin enables it per installation.
 
-Expected first-deploy friction, in the order I would check it:
+First-deploy friction, actually hit and fixed on 18 December 2026 (all in
+the public Actions history):
 
-1. `@forge/react` rendering. Component names and props were checked against the
-   published `@forge/react@12.6.2` / `@atlaskit/forge-react-types` type
-   definitions (that is how `Code` became `CodeBlock`), but the panel has
-   never been rendered in Jira, so spacing tokens and layout are unproven.
-2. `"type": "module"` in `package.json`, kept so `node --test` runs the same
-   files Forge bundles. If the bundler objects, drop it and rename tests only.
-3. Enhanced search `POST /rest/api/3/search/jql` response shape
-   (`issues`, `isLast`) on the target site.
-4. `app.rovo` metadata — included now because Atlassian requires it for
-   `rovo:mcp` apps from 5 January 2027; tag ≤ 8, description ≤ 100, keywords
-   ≤ 50 combined, all asserted in tests.
-5. Rovo Preview itself: supported, but with shorter deprecation windows.
+1. Forge CLI 16 non-interactive register needs a Developer Space first —
+   `--personal` does not skip it. The workflow creates/reuses the space,
+   then registers with `--developer-space-id`.
+2. `forge lint`: function keys are capped at 23 characters and action
+   descriptions at 255. Both limits are now guarded by tests.
+3. `"type": "module"` made `@forge/resolver`'s CommonJS default arrive as a
+   namespace object (`out_namespaceObject is not a constructor` in the live
+   panel). Dropped it and unwrapped `.default` defensively; the panel then
+   rendered the real 35/100 verdict above.
+
+For judges: deploy to production (`forge deploy -e production`), then in the
+Atlassian developer console open the app -> Distribution -> Edit -> Sharing
+(not "within organization"), fill in app details, choose Jira, and copy the
+installation link. Install as a Jira site admin, open any issue, and the
+ReadyCheck panel is under the issue. No configuration, no API keys.
 
 ## Limitations
 
@@ -138,4 +149,4 @@ fixtures/ test/ scripts/  sample data, node --test, demo + manifest check
 ```
 
 See [`PRIVACY.md`](PRIVACY.md) (the public privacy policy for Forge
-distribution), `AI_USAGE.md`, and the labelled local demo video in `media/`.
+distribution), `AI_USAGE.md`, and the demo video in `media/` (live panel evidence plus labelled sample data).
