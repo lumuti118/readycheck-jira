@@ -16,11 +16,17 @@ need(m.includes('path: src/frontend/index.jsx'), 'frontend resource path missing
 need(existsSync(new URL('../src/frontend/index.jsx', import.meta.url)), 'frontend file missing');
 
 const tools = [...m.matchAll(/^ {8}- ([a-z-]+)$/gm)].map((x) => x[1]);
-for (const t of ['audit-issue-readiness', 'handover-packet', 'find-stale-blockers']) {
+const fn = { 'audit-issue-readiness': 'audit-readiness-fn', 'handover-packet': 'handover-packet-fn', 'find-stale-blockers': 'find-stale-blockers-fn' };
+for (const [t, f] of Object.entries(fn)) {
   need(tools.includes(t), `tool ${t} not listed under rovo:mcp`);
   need(m.includes(`key: ${t}\n`), `action ${t} not defined`);
-  need(m.includes(`function: ${t}-fn`), `action ${t} has no function`);
-  need(m.includes(`key: ${t}-fn`), `function ${t}-fn not defined`);
+  need(m.includes(`function: ${f}`), `action ${t} has no function`);
+  need(m.includes(`key: ${f}`), `function ${f} not defined`);
+  need(f.length <= 23, `function key ${f} over 23 chars (forge lint)`);
+}
+// Forge action descriptions must be <=255 chars (lint MANIFEST_INVALID_RULE).
+for (const [, block] of m.matchAll(/      description: >\n((?:        .*\n)+)/g)) {
+  need(block.split('\n').map(s => s.trim()).filter(Boolean).join(' ').length <= 255, 'action description over 255 chars');
 }
 const index = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
 for (const h of [...m.matchAll(/handler: index\.(\w+)/g)].map((x) => x[1])) {
